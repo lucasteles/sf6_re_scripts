@@ -72,9 +72,10 @@ local update_hitbox_range = function(p, player)
     end
 end
 
-function update_player(p, cPlayer, storageData, cTeam)
+function update_player(p, cPlayer, storageData)
     local chargeInfo = storageData.UserEngines[p.pl_no].m_charge_infos
     local player = cPlayer[p.pl_no]
+    local cTeam = player.mpTeam
 
     -- ActEngine
     -- Player ActID, Current Frame, Final Frame, IASA Frame
@@ -281,12 +282,11 @@ re.on_frame(function()
     if Battle:Update() then
         local cPlayer = Battle:Field("Player").mcPlayer
         local cWork = Battle:Field("Work").Global_work
-        local cTeam = Battle:Field("Team").mcTeam
         local storageData = Battle:Field("Command").StorageData
 
         -- if sPlayer.move_ctr > 0 then
-        update_player(p1, cPlayer, storageData, cTeam)
-        update_player(p2, cPlayer, storageData, cTeam)
+        update_player(p1, cPlayer, storageData)
+        update_player(p2, cPlayer, storageData)
 
         render_player_info_window("Player 1", p1, cWork)
         render_player_info_window("Player 2", p2, cWork)
