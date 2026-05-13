@@ -1,7 +1,3 @@
-function sfix(value)
-    return value:call("ToDouble()")
-end
-
 function parse_num(obj_v)
     return tonumber(obj_v:call("ToString()"))
 end
@@ -42,6 +38,11 @@ function flagged(value, flag)
     return bitand(value, flag) == flag
 end
 
+function round(num, digits)
+    local mult = 10 ^ (digits or 2)
+    return math.floor(num * mult + 0.5) / mult
+end
+
 function abs(num)
     return num < 0 and num * -1 or num
 end
@@ -52,6 +53,14 @@ end
 
 function vec3(x, y, z)
     return Vector3f.new(x, y, z or 0)
+end
+
+function sfix(value)
+    return value:call("ToDouble()")
+end
+
+function sfix_int(value)
+    return math.floor(sfix(value))
 end
 
 function sfix_vec2(value)

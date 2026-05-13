@@ -37,24 +37,24 @@ local function update_hitbox_range(p, player)
 
     local facingRight = player.rl_dir
     local dir = facingRight and 1 or -1
-    local maxLeft = nil
+    local max = nil
     for _, rect in reversePairs(actParam.Collision.Infos._items) do
         if rect ~= nil then
             local pos, size = sfix_rect(rect)
             if isAttackBox(rect) then
-                local left = 0
+                local curr = 0
                 if isHitBox(rect) or isThrowBox(rect) then
-                    left = pos.x + size.x * dir
-                    if maxLeft == nil then
-                        maxLeft = left
+                    curr = pos.x + size.x * dir
+                    if not max then
+                        max = curr
                     else
                         if facingRight then
-                            if left > maxLeft then
-                                maxLeft = left
+                            if curr > max then
+                                max = curr
                             end
                         else
-                            if left < maxLeft then
-                                maxLeft = left
+                            if curr < max then
+                                max = curr
                             end
                         end
                     end
@@ -62,13 +62,12 @@ local function update_hitbox_range(p, player)
             end
         end
     end
-    if maxLeft ~= nil then
+    if max ~= nil then
         local playerPosX = sfix(player.pos.x)
         -- Replace start_pos because it can fail to track the actual starting location of an action (e.g., DJ 2MK)
-        -- local playerStartPosX = fixed(player.start_pos.x.v)
         local playerStartPosX = sfix(player.act_root.x)
-        p.absolute_range = abs(maxLeft - playerStartPosX)
-        p.relative_range = abs(maxLeft - playerPosX)
+        p.absolute_range = round(abs(max - playerStartPosX))
+        p.relative_range = round(abs(max - playerPosX))
     end
 end
 
@@ -84,9 +83,9 @@ local function load_projectiles(work, pl_no)
                 acc = sfix_vec2(obj.alpha),
                 action = {
                     id = obj.mActionId,
-                    frame = math.floor(sfix(objEngine:get_ActionFrame())),
-                    end_frame = math.floor(sfix(objEngine:get_ActionFrameNum())),
-                    margin_frame = math.floor(sfix(objEngine:get_MarginFrame()))
+                    frame = sfix_int(objEngine:get_ActionFrame()),
+                    end_frame = sfix_int(objEngine:get_ActionFrameNum()),
+                    margin_frame = sfix_int(objEngine:get_MarginFrame())
                 }
 
             })
@@ -109,9 +108,9 @@ local function update_player(p, cPlayer, storageData, work)
         if engine ~= nil then
             p.action = {
                 id = engine:get_ActionID(),
-                frame = math.floor(sfix(engine:get_ActionFrame())),
-                end_frame = math.floor(sfix(engine:get_ActionFrameNum())),
-                margin_frame = math.floor(sfix(engine:get_MarginFrame()))
+                frame = sfix_int(engine:get_ActionFrame()),
+                end_frame = sfix_int(engine:get_ActionFrameNum()),
+                margin_frame = sfix_int(engine:get_MarginFrame())
             }
         end
     end
