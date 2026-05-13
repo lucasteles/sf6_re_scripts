@@ -1,6 +1,7 @@
 -- Begin Utils
 -- {{INJECT_UTILS}} --
 -- End Utils
+--
 function create_player_config(pl_no, opponent_no)
     return {
         display_info = false,
@@ -40,7 +41,7 @@ local update_hitbox_range = function(p, player)
     local maxLeft = nil
     for _, rect in reversePairs(col.Infos._items) do
         if rect ~= nil then
-            local posX, posY, sclX, sclY = read_fixed_rect(rect)
+            local posX, posY, sclX, sclY = sfix_rect(rect)
             if isAttackBox(rect) then
                 local left = 0
                 if isHitBox(rect) or isThrowBox(rect) then
@@ -63,10 +64,10 @@ local update_hitbox_range = function(p, player)
         end
     end
     if maxLeft ~= nil then
-        local playerPosX = fixed(player.pos.x.v)
+        local playerPosX = sfix(player.pos.x)
         -- Replace start_pos because it can fail to track the actual starting location of an action (e.g., DJ 2MK)
         -- local playerStartPosX = fixed(player.start_pos.x.v)
-        local playerStartPosX = fixed(player.act_root.x.v)
+        local playerStartPosX = sfix(player.act_root.x)
         p.absolute_range = abs(maxLeft - playerStartPosX)
         p.relative_range = abs(maxLeft - playerPosX)
     end
@@ -121,15 +122,15 @@ function update_player(p, cPlayer, storageData)
     p.buff = player.style_timer
     p.poison_timer = player.damage_cond.timer
     p.chargeInfo = chargeInfo
-    p.posX = fixed(player.pos.x.v)
-    p.posY = fixed(player.pos.y.v)
-    p.spdX = fixed(player.speed.x.v)
-    p.spdY = fixed(player.speed.y.v)
-    p.aclX = fixed(player.alpha.x.v)
-    p.aclY = fixed(player.alpha.y.v)
-    p.pushback = fixed(player.vector_zuri.speed.v)
-    p.self_pushback = fixed(player.vs_vec_zuri.zuri.speed.v)
-    p.vs_distance = read_sfix(player.vs_distance)
+    p.posX = sfix(player.pos.x)
+    p.posY = sfix(player.pos.y)
+    p.spdX = sfix(player.speed.x)
+    p.spdY = sfix(player.speed.y)
+    p.aclX = sfix(player.alpha.x)
+    p.aclY = sfix(player.alpha.y)
+    p.pushback = sfix(player.vector_zuri.speed)
+    p.self_pushback = sfix(player.vs_vec_zuri.zuri.speed)
+    p.vs_distance = sfix(player.vs_distance)
 
     -- Max blockstun tracker
     if p.max_blockstun == nil then
@@ -152,13 +153,13 @@ function draw_projectile_gui(cWork, pl_no)
                 if imgui.tree_node("[" .. i .. "] " .. obj.mActionId) then
                     imgui.multi_color("Action ID:", obj.mActionId)
                     imgui.multi_color("Action Frame:",
-                        math.floor(read_sfix(objEngine:get_ActionFrame())) .. " / " ..
-                            math.floor(read_sfix(objEngine:get_MarginFrame())) .. " (" ..
-                            math.floor(read_sfix(objEngine:get_ActionFrameNum())) .. ")")
-                    imgui.multi_color("Position X:", fixed(obj.pos.x.v))
-                    imgui.multi_color("Position Y:", fixed(obj.pos.y.v))
-                    imgui.multi_color("Speed X:", fixed(obj.speed.x.v))
-                    imgui.multi_color("Speed Y:", fixed(obj.speed.y.v))
+                        math.floor(sfix(objEngine:get_ActionFrame())) .. " / " ..
+                            math.floor(sfix(objEngine:get_MarginFrame())) .. " (" ..
+                            math.floor(sfix(objEngine:get_ActionFrameNum())) .. ")")
+                    imgui.multi_color("Position X:", sfix(obj.pos.x))
+                    imgui.multi_color("Position Y:", sfix(obj.pos.y))
+                    imgui.multi_color("Speed X:", sfix(obj.speed.x))
+                    imgui.multi_color("Speed Y:", sfix(obj.speed.y))
                     imgui.tree_pop()
                 end
             end
@@ -183,8 +184,8 @@ function draw_info_gui(p)
     if imgui.tree_node("State Info") then
         imgui.multi_color("Action ID:", p.mActionId)
         imgui.multi_color("Action Frame:",
-            math.floor(read_sfix(p.mActionFrame)) .. " / " .. math.floor(read_sfix(p.mMarginFrame)) .. " (" ..
-                math.floor(read_sfix(p.mEndFrame)) .. ")")
+            math.floor(sfix(p.mActionFrame)) .. " / " .. math.floor(sfix(p.mMarginFrame)) .. " (" ..
+                math.floor(sfix(p.mEndFrame)) .. ")")
         imgui.multi_color("Current Hitstop:", p.curr_hitstop .. " / " .. p.max_hitstop)
         imgui.multi_color("Current Hitstun:", p.curr_hitstun .. " / " .. p.max_hitstun)
         imgui.multi_color("Current Blockstun:", p.curr_blockstun .. " / " .. p.max_blockstun)

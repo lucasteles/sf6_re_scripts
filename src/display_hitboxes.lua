@@ -1,7 +1,8 @@
 -- Begin Utils
 -- {{INJECT_UTILS}} --
 -- End Utils
-local function create_display_config(name)
+--
+local function create_player_config(name)
     return {
         name = name,
         hide_all = true,
@@ -19,8 +20,8 @@ local function create_display_config(name)
     }
 end
 
-local display_p1 = create_display_config("Player 1")
-local display_p2 = create_display_config("Player 2")
+local p1 = create_player_config("Player 1")
+local p2 = create_player_config("Player 2")
 
 local Colors = {
     White = 0xFFFFFFFF,
@@ -63,60 +64,63 @@ local Invuln = {
     Reverse = 128 -- Reverse Hit Intangibility
 }
 
-local function read_screen_rect(rect)
-    local posX, posY, sclX, sclY = read_fixed_rect(rect)
+local function sfix_rect_screen(rect)
+    local pos, size = sfix_rect(rect)
 
-    posX = posX - sclX
-    posY = posY - sclY
+    -- fix position and size
+    pos.x = pos.x - size.x
+    pos.y = pos.y - size.y
 
-    local screenTL = draw.world_to_screen(vec3(posX - sclX, posY + sclY))
-    local screenTR = draw.world_to_screen(vec3(posX + sclX, posY + sclY))
-    local screenBL = draw.world_to_screen(vec3(posX - sclX, posY - sclY))
-    local screenBR = draw.world_to_screen(vec3(posX + sclX, posY - sclY))
+    local topLeft = draw.world_to_screen(vec3(pos.x - size.x, pos.y + size.y))
+    local topRight = draw.world_to_screen(vec3(pos.x + size.x, pos.y + size.y))
+    local bottomLeft = draw.world_to_screen(vec3(pos.x - size.x, pos.y - size.y))
+    local bottomRight = draw.world_to_screen(vec3(pos.x + size.x, pos.y - size.y))
 
-    if screenTL and screenTR and screenBL and screenBR then
-
-        local finalPosX = (screenTL.x + screenTR.x) / 2
-        local finalPosY = (screenBL.y + screenTL.y) / 2
-        local finalSclX = (screenTR.x - screenTL.x)
-        local finalSclY = (screenTL.y - screenBL.y)
-
-        return true, finalPosX, finalPosY, finalSclX, finalSclY
+    if topLeft and topRight and bottomLeft and bottomRight then
+        local finalPos = vec2((topLeft.x + topRight.x) / 2, (bottomLeft.y + topLeft.y) / 2)
+        local finalSize = vec2((topRight.x - topLeft.x), (topLeft.y - bottomLeft.y))
+        return finalPos, finalSize
     end
 
-    return false
+    return nil, nil
 end
 
-local function read_screen_vec2(value)
-    local x, y = read_fixed_vec2(value)
-    return draw.world_to_screen(vec3(x, y))
+local function sfix_vec2_screen(value)
+    local point = sfix_vec2(value)
+    return draw.world_to_screen(point.to_vec3())
 end
 
-function draw.hitbox_properties(rect, posX, posY)
+function draw.box(pos, size, color, border_color)
+    border_color = border_color or (color | 0xFF000000)
+    draw.outline_rect(pos.x, pos.y, size.x, size.y, border_color)
+    draw.filled_rect(pos.x, pos.y, size.x, size.y, color)
+end
+
+local function draw_hitbox_properties(box, posX, posY)
     -- Identify hitbox properties
     local hitboxExceptions = "Can't Hit "
     local comboOnly = "Combo "
 
-    if flagged(rect.CondFlag, CondFlags.NoStanding) then
+    if flagged(box.CondFlag, CondFlags.NoStanding) then
         hitboxExceptions = hitboxExceptions .. "Standing, "
     end
-    if flagged(rect.CondFlag, CondFlags.NoCrouching) then
+    if flagged(box.CondFlag, CondFlags.NoCrouching) then
         hitboxExceptions = hitboxExceptions .. "Crouching, "
     end
-    if flagged(rect.CondFlag, CondFlags.NoAirborne) then
+    if flagged(box.CondFlag, CondFlags.NoAirborne) then
         hitboxExceptions = hitboxExceptions .. "Airborne, "
     end
-    if flagged(rect.CondFlag, CondFlags.NoHitFront) then
+    if flagged(box.CondFlag, CondFlags.NoHitFront) then
         hitboxExceptions = hitboxExceptions .. "Forward, "
     end
-    if flagged(rect.CondFlag, CondFlags.NoHitBehind) then
+    if flagged(box.CondFlag, CondFlags.NoHitBehind) then
         hitboxExceptions = hitboxExceptions .. "Backwards, "
     end
 
-    if flagged(rect.CondFlag, CondFlags.ComboOnlyStrike) then
+    if flagged(box.CondFlag, CondFlags.ComboOnlyStrike) then
         comboOnly = comboOnly .. "Only"
     end
-    if flagged(rect.CondFlag, CondFlags.ComboOnlyProjectile) then
+    if flagged(box.CondFlag, CondFlags.ComboOnlyProjectile) then
         comboOnly = comboOnly .. "Only"
     end
 
@@ -134,29 +138,29 @@ function draw.hitbox_properties(rect, posX, posY)
     draw.text(fullString, posX, posY, Colors.White)
 end
 
-function draw.hurtbox_properties(rect, posX, posY)
+local function draw_hurtbox_properties(box, posX, posY)
     local hurtInvuln = ""
-    if rect.TypeFlag == HitType.Projectile then
+    if box.TypeFlag == HitType.Projectile then
         hurtInvuln = hurtInvuln .. "Projectile"
     end
-    if rect.TypeFlag == HitType.Strike then
+    if box.TypeFlag == HitType.Strike then
         hurtInvuln = hurtInvuln .. "Strike"
     end
 
     local hurtImmune = ""
-    if flagged(rect.Immune, Invuln.Stand) then
+    if flagged(box.Immune, Invuln.Stand) then
         hurtImmune = hurtImmune .. "Stand, "
     end
-    if flagged(rect.Immune, Invuln.Crouch) then
+    if flagged(box.Immune, Invuln.Crouch) then
         hurtImmune = hurtImmune .. "Crouch, "
     end
-    if flagged(rect.Immune, Invuln.Air) then
+    if flagged(box.Immune, Invuln.Air) then
         hurtImmune = hurtImmune .. "Air, "
     end
-    if flagged(rect.Immune, Invuln.CrossUp) then
+    if flagged(box.Immune, Invuln.CrossUp) then
         hurtImmune = hurtImmune .. "Behind, "
     end
-    if flagged(rect.Immune, Invuln.Reverse) then
+    if flagged(box.Immune, Invuln.Reverse) then
         hurtImmune = hurtImmune .. "Reverse, "
     end
     local fullString = ""
@@ -175,91 +179,113 @@ function draw.hurtbox_properties(rect, posX, posY)
     draw.text(fullString, posX, posY, Colors.White)
 end
 
-function draw.box(posX, posY, sclX, sclY, color, border_color)
-    border_color = border_color or (color | 0xFF000000)
-    draw.outline_rect(posX, posY, sclX, sclY, border_color)
-    draw.filled_rect(posX, posY, sclX, sclY, color)
-end
-
-function draw_game_boxes(display, obj, actParam)
+function draw_player_boxes(display, obj, actParam)
     if display.hide_all == true then
         return
     end
 
     local col = actParam.Collision
-    for j, rect in reversePairs(col.Infos._items) do
-        if rect ~= nil then
-            local ok, posX, posY, sclX, sclY = read_screen_rect(rect)
-            if not ok then
+    for j, box in reversePairs(col.Infos._items) do
+        if box ~= nil then
+            local pos, size = sfix_rect_screen(box)
+            if not pos or not size then
                 return
             end
 
-            if isAttackBox(rect) then
-                if isHitBox(rect) then
+            if isAttackBox(box) then
+                if isHitBox(box) then
                     if display.hitboxes then
-                        draw.box(posX, posY, sclX, sclY, Colors.HitBox)
+                        draw.box(pos, size, Colors.HitBox)
                     end
                     if display.properties then
-                        draw.hitbox_properties(rect, posX, (posY + sclY))
+                        draw_hitbox_properties(box, pos.x, (pos.y + size.y))
                     end
-                elseif isThrowBox(rect) then
+                elseif isThrowBox(box) then
                     if display.throwboxes then
-                        draw.box(posX, posY, sclX, sclY, Colors.ThrowBox)
+                        draw.box(pos, size, Colors.ThrowBox)
                     end
                     if display.properties then
-                        draw.hitbox_properties(rect, posX, (posY + sclY))
+                        draw_hitbox_properties(box, pos.x, (pos.y + size.y))
                     end
                     -- Projectile Clash boxes have a GuardBit of 0 (while most other boxes have either 7 or some random, non-zero, positive integer)
-                elseif rect.GuardBit == 0 then
+                elseif box.GuardBit == 0 then
                     if display.clashbox then
-                        draw.box(posX, posY, sclX, sclY, Colors.ClashBox)
+                        draw.box(pos, size, Colors.ClashBox)
                     end
                     -- Any remaining boxes are drawn as proximity boxes
                 elseif display.proximityboxes then
-                    draw.box(posX, posY, sclX, sclY, Colors.ProximityBox)
+                    draw.box(pos, size, Colors.ProximityBox)
                 end
-            elseif isPushBox(rect) then
+            elseif isPushBox(box) then
                 if display.pushboxes then
-                    draw.box(posX, posY, sclX, sclY, Colors.PushBox)
+                    draw.box(pos, size, Colors.PushBox)
                 end
                 -- If the rectangle has a HitNo field, the box falls under hurt boxes
-            elseif isHurtBox(rect) then
+            elseif isHurtBox(box) then
                 local displayed = false
                 -- TypeFlag > 0 indicates a hurt box
-                if rect.TypeFlag > 0 then
-                    if rect.Type == HurtBoxType.Armor or rect.Type == HurtBoxType.Parry then
+                if box.TypeFlag > 0 then
+                    if box.Type == HurtBoxType.Armor or box.Type == HurtBoxType.Parry then
                         -- Armorboxes
                         if display.armorboxes then
-                            draw.box(posX, posY, sclX, sclY, Colors.ArmorBox)
+                            draw.box(pos, size, Colors.ArmorBox)
                             displayed = true
                         end
                     else -- Hurtboxes
                         if display.hurtboxes then
-                            draw.box(posX, posY, sclX, sclY, Colors.HurtBox)
+                            draw.box(pos, size, Colors.HurtBox)
                             displayed = true
                         end
                     end
                     -- otherwise is a throw hurt box
                 elseif display.throwhurtboxes then
-                    draw.box(posX, posY, sclX, sclY, Colors.ThrowHurtBox)
+                    draw.box(pos, size, Colors.ThrowHurtBox)
                     displayed = true
                 end
 
                 -- Display hurtbox properties
                 if displayed and display.properties then
-                    draw.hurtbox_properties(rect, posX, (posY + sclY))
+                    draw_hurtbox_properties(box, pos.x, (pos.y + size.y))
                 end
-            elseif isUniqueBox(rect) then
+            elseif isUniqueBox(box) then
                 if display.uniqueboxes then
-                    draw.box(posX, posY, sclX, sclY, Colors.UniqueBox)
+                    draw.box(pos, size, Colors.UniqueBox)
                 end
             end
         end
     end
 
-    local pos = read_screen_vec2(obj.pos)
+    local pos = sfix_vec2_screen(obj.pos)
     if pos and display.position then
         draw.filled_circle(pos.x, pos.y, 10, Colors.White, 10);
+    end
+end
+
+function draw_work()
+    local sWork = Battle:Field("Work")
+    local cWork = sWork.Global_work
+
+    for i, obj in pairs(cWork) do
+        local actParam = obj.mpActParam
+        if actParam and not obj:get_IsR0Die() and obj:get_IsTeam1P() then
+            draw_player_boxes(p1, obj, actParam)
+        end
+        if actParam and not obj:get_IsR0Die() and obj:get_IsTeam2P() then
+            draw_player_boxes(p2, obj, actParam)
+        end
+    end
+end
+
+function draw_player()
+    local player = Battle:Field("Player")
+    for i, player in pairs(player.mcPlayer) do
+        local actParam = player.mpActParam
+        if i == 0 and actParam then
+            draw_player_boxes(p1, player, actParam)
+        end
+        if i == 1 and actParam then
+            draw_player_boxes(p2, player, actParam)
+        end
     end
 end
 
@@ -281,39 +307,10 @@ function player_gui(display)
     end
 end
 
-function draw_work()
-    local sWork = Battle:Field("Work")
-    local cWork = sWork.Global_work
-
-    for i, obj in pairs(cWork) do
-        local actParam = obj.mpActParam
-        if actParam and not obj:get_IsR0Die() and obj:get_IsTeam1P() then
-            draw_game_boxes(display_p1, obj, actParam)
-        end
-        if actParam and not obj:get_IsR0Die() and obj:get_IsTeam2P() then
-            draw_game_boxes(display_p2, obj, actParam)
-        end
-    end
-end
-
-function draw_player()
-    local sPlayer = Battle:Field("Player")
-    local cPlayer = sPlayer.mcPlayer
-    for i, player in pairs(cPlayer) do
-        local actParam = player.mpActParam
-        if i == 0 and actParam then
-            draw_game_boxes(display_p1, player, actParam)
-        end
-        if i == 1 and actParam then
-            draw_game_boxes(display_p2, player, actParam)
-        end
-    end
-end
-
 re.on_draw_ui(function()
     if imgui.tree_node("Hitbox Viewer") then
-        player_gui(display_p1)
-        player_gui(display_p2)
+        player_gui(p1)
+        player_gui(p2)
         imgui.tree_pop()
     end
 end)

@@ -1,8 +1,8 @@
 MAX_INT_16 = 65536
 MAX_FIXED_FLOAT = MAX_INT_16 * 100.0
 
-function fixed(value)
-    return value / MAX_FIXED_FLOAT
+function sfix(value)
+    return value.v / MAX_FIXED_FLOAT
 end
 
 function reversePairs(aTable)
@@ -49,31 +49,24 @@ function parse_num(obj_v)
     return tonumber(obj_v:call("ToString()"))
 end
 
-function read_sfix(sfix_obj)
-    if sfix_obj.w then
-        return Vector4f.new(parse_num(sfix_obj.x), parse_num(sfix_obj.y), parse_num(sfix_obj.z), parse_num(sfix_obj.w))
-    elseif sfix_obj.z then
-        return Vector3f.new(parse_num(sfix_obj.x), parse_num(sfix_obj.y), parse_num(sfix_obj.z))
-    elseif sfix_obj.y then
-        return Vector2f.new(parse_num(sfix_obj.x), parse_num(sfix_obj.y))
-    end
-    return parse_num(sfix_obj)
+function vec2(x, y)
+    return Vector2f.new(x, y or 0)
 end
 
 function vec3(x, y, z)
     return Vector3f.new(x, y, z or 0)
 end
 
-function read_fixed_rect(rect)
-    local posX = fixed(rect.OffsetX.v)
-    local posY = fixed(rect.OffsetY.v)
-    local sclX = fixed(rect.SizeX.v)
-    local sclY = fixed(rect.SizeY.v)
-    return posX, posY, sclX, sclY
+function sfix_vec2(value)
+    return vec2(sfix(value.x), sfix(value.y))
 end
 
-function read_fixed_vec2(value)
-    return fixed(value.x.v), fixed(value.y.v)
+function sfix_rect(rect)
+    local posX = sfix(rect.OffsetX)
+    local posY = sfix(rect.OffsetY)
+    local sizeX = sfix(rect.SizeX)
+    local sizeY = sfix(rect.SizeY)
+    return vec2(posX, posY), vec2(sizeX, sizeY)
 end
 
 function find_gBattle()
