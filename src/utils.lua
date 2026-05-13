@@ -1,8 +1,9 @@
-MAX_INT_16 = 65536
-MAX_FIXED_FLOAT = MAX_INT_16 * 100.0
-
 function sfix(value)
-    return value.v / MAX_FIXED_FLOAT
+    return value:call("ToDouble()")
+end
+
+function parse_num(obj_v)
+    return tonumber(obj_v:call("ToString()"))
 end
 
 function reversePairs(aTable)
@@ -43,10 +44,6 @@ end
 
 function abs(num)
     return num < 0 and num * -1 or num
-end
-
-function parse_num(obj_v)
-    return tonumber(obj_v:call("ToString()"))
 end
 
 function vec2(x, y)

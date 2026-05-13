@@ -29,23 +29,22 @@ function imgui.multi_color(color_text, white_text)
     imgui.text(white_text)
 end
 
-local update_hitbox_range = function(p, player)
+local function update_hitbox_range(p, player)
     local actParam = player.mpActParam
     if actParam == nil then
         return
     end
 
-    local col = actParam.Collision
     local facingRight = player.rl_dir
     local dir = facingRight and 1 or -1
     local maxLeft = nil
-    for _, rect in reversePairs(col.Infos._items) do
+    for _, rect in reversePairs(actParam.Collision.Infos._items) do
         if rect ~= nil then
-            local posX, posY, sclX, sclY = sfix_rect(rect)
+            local pos, size = sfix_rect(rect)
             if isAttackBox(rect) then
                 local left = 0
                 if isHitBox(rect) or isThrowBox(rect) then
-                    left = posX + sclX * dir
+                    left = pos.x + size.x * dir
                     if maxLeft == nil then
                         maxLeft = left
                     else
@@ -73,21 +72,47 @@ local update_hitbox_range = function(p, player)
     end
 end
 
-function update_player(p, cPlayer, storageData)
+local function load_projectiles(work, pl_no)
+    result = {}
+    for i, obj in pairs(work) do
+        if obj.owner_add ~= nil and obj.pl_no == pl_no then
+            local objEngine = obj.mpActParam.ActionPart._Engine
+            table.insert(result, {
+                index = i,
+                pos = sfix_vec2(obj.pos),
+                speed = sfix_vec2(obj.speed),
+                acc = sfix_vec2(obj.alpha),
+                action = {
+                    id = obj.mActionId,
+                    frame = math.floor(sfix(objEngine:get_ActionFrame())),
+                    end_frame = math.floor(sfix(objEngine:get_ActionFrameNum())),
+                    margin_frame = math.floor(sfix(objEngine:get_MarginFrame()))
+                }
+
+            })
+        end
+    end
+    return result
+end
+
+local function update_player(p, cPlayer, storageData, work)
     local chargeInfo = storageData.UserEngines[p.pl_no].m_charge_infos
     local player = cPlayer[p.pl_no]
     local cTeam = player.mpTeam
 
     -- ActEngine
     -- Player ActID, Current Frame, Final Frame, IASA Frame
+    p.action = nil
     local actParam = player.mpActParam
     if actParam ~= nil then
         local engine = actParam.ActionPart._Engine
         if engine ~= nil then
-            p.mActionId = engine:get_ActionID()
-            p.mActionFrame = engine:get_ActionFrame()
-            p.mEndFrame = engine:get_ActionFrameNum()
-            p.mMarginFrame = engine:get_MarginFrame()
+            p.action = {
+                id = engine:get_ActionID(),
+                frame = math.floor(sfix(engine:get_ActionFrame())),
+                end_frame = math.floor(sfix(engine:get_ActionFrameNum())),
+                margin_frame = math.floor(sfix(engine:get_MarginFrame()))
+            }
         end
     end
 
@@ -95,18 +120,18 @@ function update_player(p, cPlayer, storageData)
     -- if cPlayer.vs_player ~= nil then
     --     p.hitDT = cPlayer.vs_player.cPlayer.pDmgHitDT
     -- end
-    p.hitDT = cPlayer[p.opponent_no].pDmgHitDT
+    p.last_given_hit = cPlayer[p.opponent_no].pDmgHitDT
 
     --[[ DEPRECATED (improved, direct method found)
     -- local engine = gBattle:get_field("Rollback"):get_data():GetLatestEngine().ActEngines[0]._Parent._Engine
-    -- p1.mActionId = cPlayer.mActionId
+    -- p.mActionId = cPlayer.mActionId
     --]]
 
     -- Player Data
-    p.HP_cap = player.heal_new
-    p.current_HP = player.vital_new
-    p.HP_cooldown = player.healing_wait
-    p.dir = player.rl_dir
+    p.hp_cap = player.heal_new
+    p.current_hp = player.vital_new
+    p.hp_cooldown = player.healing_wait
+    p.facing_right = player.rl_dir
     p.curr_hitstop = player.hit_stop
     p.max_hitstop = player.hit_stop_org
     p.curr_hitstun = player.damage_time
@@ -122,12 +147,9 @@ function update_player(p, cPlayer, storageData)
     p.buff = player.style_timer
     p.poison_timer = player.damage_cond.timer
     p.chargeInfo = chargeInfo
-    p.posX = sfix(player.pos.x)
-    p.posY = sfix(player.pos.y)
-    p.spdX = sfix(player.speed.x)
-    p.spdY = sfix(player.speed.y)
-    p.aclX = sfix(player.alpha.x)
-    p.aclY = sfix(player.alpha.y)
+    p.pos = sfix_vec2(player.pos)
+    p.speed = sfix_vec2(player.speed)
+    p.acc = sfix_vec2(player.alpha)
     p.pushback = sfix(player.vector_zuri.speed)
     p.self_pushback = sfix(player.vs_vec_zuri.zuri.speed)
     p.vs_distance = sfix(player.vs_distance)
@@ -142,112 +164,91 @@ function update_player(p, cPlayer, storageData)
         p.max_blockstun = 0
     end
 
+    p.projectiles = load_projectiles(work, p.pl_no)
     update_hitbox_range(p, player)
 end
 
-function draw_projectile_gui(cWork, pl_no)
-    if imgui.tree_node("Projectiles") then
-        for i, obj in pairs(cWork) do
-            if obj.owner_add ~= nil and obj.pl_no == pl_no then
-                local objEngine = obj.mpActParam.ActionPart._Engine
-                if imgui.tree_node("[" .. i .. "] " .. obj.mActionId) then
-                    imgui.multi_color("Action ID:", obj.mActionId)
-                    imgui.multi_color("Action Frame:",
-                        math.floor(sfix(objEngine:get_ActionFrame())) .. " / " ..
-                            math.floor(sfix(objEngine:get_MarginFrame())) .. " (" ..
-                            math.floor(sfix(objEngine:get_ActionFrameNum())) .. ")")
-                    imgui.multi_color("Position X:", sfix(obj.pos.x))
-                    imgui.multi_color("Position Y:", sfix(obj.pos.y))
-                    imgui.multi_color("Speed X:", sfix(obj.speed.x))
-                    imgui.multi_color("Speed Y:", sfix(obj.speed.y))
-                    imgui.tree_pop()
-                end
-            end
-        end
-        imgui.tree_pop()
-    end
+local function multi_color_vec2(label, value)
+    imgui.multi_color(label .. " X:", value.x)
+    imgui.multi_color(label .. " Y:", value.y)
 end
 
-function draw_info_gui(p)
+local function draw_info_gui(player)
     if imgui.tree_node("General Info") then
-        imgui.multi_color("Current HP:", p.current_HP)
-        imgui.multi_color("HP Cap:", p.HP_cap)
-        imgui.multi_color("HP Regen Cooldown:", p.HP_cooldown)
-        imgui.multi_color("Drive Gauge:", p.drive)
-        imgui.multi_color("Drive Cooldown:", p.drive_cooldown)
-        imgui.multi_color("Super Gauge:", p.super)
-        imgui.multi_color("Buff Duration:", p.buff)
-        imgui.multi_color("Poison Duration:", p.poison_timer)
-
+        imgui.multi_color("Current HP:", player.current_hp)
+        imgui.multi_color("HP Cap:", player.hp_cap)
+        imgui.multi_color("HP Regen Cooldown:", player.hp_cooldown)
+        imgui.multi_color("Drive Gauge:", player.drive)
+        imgui.multi_color("Drive Cooldown:", player.drive_cooldown)
+        imgui.multi_color("Super Gauge:", player.super)
+        imgui.multi_color("Buff Duration:", player.buff)
+        imgui.multi_color("Poison Duration:", player.poison_timer)
         imgui.tree_pop()
     end
+
     if imgui.tree_node("State Info") then
-        imgui.multi_color("Action ID:", p.mActionId)
-        imgui.multi_color("Action Frame:",
-            math.floor(sfix(p.mActionFrame)) .. " / " .. math.floor(sfix(p.mMarginFrame)) .. " (" ..
-                math.floor(sfix(p.mEndFrame)) .. ")")
-        imgui.multi_color("Current Hitstop:", p.curr_hitstop .. " / " .. p.max_hitstop)
-        imgui.multi_color("Current Hitstun:", p.curr_hitstun .. " / " .. p.max_hitstun)
-        imgui.multi_color("Current Blockstun:", p.curr_blockstun .. " / " .. p.max_blockstun)
-        imgui.multi_color("Throw Protection Timer:", p.throw_invuln)
-        imgui.multi_color("Intangible Timer:", p.full_invuln)
-
+        imgui.multi_color("Action ID:", player.action.id)
+        imgui.multi_color("Action Frame:", player.action.frame .. " / " .. player.action.margin_frame .. " (" ..
+            player.action.end_frame .. ")")
+        imgui.multi_color("Current Hitstop:", player.curr_hitstop .. " / " .. player.max_hitstop)
+        imgui.multi_color("Current Hitstun:", player.curr_hitstun .. " / " .. player.max_hitstun)
+        imgui.multi_color("Current Blockstun:", player.curr_blockstun .. " / " .. player.max_blockstun)
+        imgui.multi_color("Throw Protection Timer:", player.throw_invuln)
+        imgui.multi_color("Intangible Timer:", player.full_invuln)
         imgui.tree_pop()
     end
+
     if imgui.tree_node("Movement Info") then
-        imgui.multi_color("Facing:", p.dir == true and "Right" or "Left")
-        if p.stance == Stance.Standing then
+        imgui.multi_color("Facing:", player.facing_right == true and "Right" or "Left")
+        if player.stance == Stance.Standing then
             stanceName = "Standing"
-        elseif p.stance == Stance.Crouching then
+        elseif player.stance == Stance.Crouching then
             stanceName = "Crouching"
         else
             stanceName = "Jumping"
         end
+
         imgui.multi_color("Stance:", stanceName)
-
-        imgui.multi_color("VS Distance:", p.vs_distance)
-        imgui.multi_color("Position X:", p.posX)
-        imgui.multi_color("Position Y:", p.posY)
-        imgui.multi_color("Speed X:", p.spdX)
-        imgui.multi_color("Speed Y:", p.spdY)
-        imgui.multi_color("Acceleration X:", p.aclX)
-        imgui.multi_color("Acceleration Y:", p.aclY)
-        imgui.multi_color("Pushback:", p.pushback)
-        imgui.multi_color("Self Pushback:", p.self_pushback)
-
+        multi_color_vec2("Position", player.pos)
+        multi_color_vec2("Speed", player.speed)
+        multi_color_vec2("Acceleration", player.acc)
+        imgui.multi_color("VS Distance:", player.vs_distance)
+        imgui.multi_color("Pushback:", player.pushback)
+        imgui.multi_color("Self Pushback:", player.self_pushback)
         imgui.tree_pop()
     end
+
     if imgui.tree_node("Attack Info") then
-        imgui.multi_color("Absolute Range:", p.absolute_range)
-        imgui.multi_color("Relative Range:", p.relative_range)
-        imgui.multi_color("Juggle Counter:", p2.juggle)
+        imgui.multi_color("Absolute Range:", player.absolute_range)
+        imgui.multi_color("Relative Range:", player.relative_range)
+        imgui.multi_color("Juggle Counter:", player.juggle)
         if imgui.tree_node("Latest Attack Info") then
-            if p.hitDT == nil then
+            local hit = player.last_given_hit
+            if hit == nil then
                 imgui.text_colored("No hit yet", text_color)
             else
-                imgui.multi_color("Damage:", p.hitDT.DmgValue)
-                imgui.multi_color("Self Drive Gain:", p.hitDT.FocusOwn)
-                imgui.multi_color("Opponent Drive Gain:", p.hitDT.FocusTgt)
-                imgui.multi_color("Self Super Gain:", p.hitDT.SuperOwn)
-                imgui.multi_color("Opponent Super Gain:", p.hitDT.SuperTgt)
-                imgui.multi_color("Self Hitstop:", p.hitDT.HitStopOwner)
-                imgui.multi_color("Opponent Hitstop:", p.hitDT.HitStopTarget)
-                imgui.multi_color("Stun:", p.hitDT.HitStun)
-                imgui.multi_color("Knockdown Duration:", p.hitDT.DownTime)
-                imgui.multi_color("Juggle Limit:", p.hitDT.JuggleLimit)
-                imgui.multi_color("Juggle Increase:", p.hitDT.JuggleAdd)
-                imgui.multi_color("Juggle Start:", p.hitDT.Juggle1st)
+                imgui.multi_color("Damage:", hit.DmgValue)
+                imgui.multi_color("Self Drive Gain:", hit.FocusOwn)
+                imgui.multi_color("Opponent Drive Gain:", hit.FocusTgt)
+                imgui.multi_color("Self Super Gain:", hit.SuperOwn)
+                imgui.multi_color("Opponent Super Gain:", hit.SuperTgt)
+                imgui.multi_color("Self Hitstop:", hit.HitStopOwner)
+                imgui.multi_color("Opponent Hitstop:", hit.HitStopTarget)
+                imgui.multi_color("Stun:", hit.HitStun)
+                imgui.multi_color("Knockdown Duration:", hit.DownTime)
+                imgui.multi_color("Juggle Limit:", hit.JuggleLimit)
+                imgui.multi_color("Juggle Increase:", hit.JuggleAdd)
+                imgui.multi_color("Juggle Start:", hit.Juggle1st)
             end
-
             imgui.tree_pop()
         end
-
         imgui.tree_pop()
     end
-    if p.chargeInfo:get_Count() > 0 then
+
+    if player.chargeInfo:get_Count() > 0 then
         if imgui.tree_node("Charge Info") then
-            for i = 0, p.chargeInfo:get_Count() - 1 do
-                local value = p.chargeInfo:get_Values()._dictionary._entries[i].value
+            for i = 0, player.chargeInfo:get_Count() - 1 do
+                local value = player.chargeInfo:get_Values()._dictionary._entries[i].value
                 if value ~= nil then
                     num = i + 1
                     imgui.multi_color("Move " .. num .. " Charge Time:", value.charge_frame)
@@ -258,16 +259,30 @@ function draw_info_gui(p)
             imgui.tree_pop()
         end
     end
+
+    if imgui.tree_node("Projectiles") then
+        for _, p in pairs(player.projectiles) do
+            if imgui.tree_node("[" .. p.index .. "] " .. p.action.id) then
+                imgui.multi_color("Action ID:", p.action.id)
+                imgui.multi_color("Action Frame:",
+                    p.action.frame .. " / " .. p.action.margin_frame .. " (" .. p.action.end_frame .. ")")
+                multi_color_vec2("Position", p.pos)
+                multi_color_vec2("Speed", p.speed)
+                multi_color_vec2("Acceleration", p.acc)
+                imgui.tree_pop()
+            end
+        end
+        imgui.tree_pop()
+    end
 end
 
-function render_player_info_window(title, p, cWork)
-    if not p.display_info then
+local function render_player_info_window(title, player, work)
+    if not player.display_info then
         return
     end
 
     imgui.begin_window(title, true, 0)
-    draw_info_gui(p)
-    draw_projectile_gui(cWork, p.pl_no)
+    draw_info_gui(player)
     imgui.end_window()
 end
 
@@ -280,16 +295,20 @@ re.on_draw_ui(function()
 end)
 
 re.on_frame(function()
+    if not (p1.display_info or p2.display_info) then
+        return
+    end
+
     if Battle:Update() then
-        local cPlayer = Battle:Field("Player").mcPlayer
-        local cWork = Battle:Field("Work").Global_work
+        local player = Battle:Field("Player").mcPlayer
+        local work = Battle:Field("Work").Global_work
         local storageData = Battle:Field("Command").StorageData
 
         -- if sPlayer.move_ctr > 0 then
-        update_player(p1, cPlayer, storageData)
-        update_player(p2, cPlayer, storageData)
+        update_player(p1, player, storageData, work)
+        update_player(p2, player, storageData, work)
 
-        render_player_info_window("Player 1", p1, cWork)
-        render_player_info_window("Player 2", p2, cWork)
+        render_player_info_window("Player 1", p1)
+        render_player_info_window("Player 2", p2)
     end
 end)

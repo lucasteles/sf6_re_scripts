@@ -1,4 +1,3 @@
-
 $bundle_path = "./bundle"
 $src = "./src"
 $re_path = "reframework/autorun"

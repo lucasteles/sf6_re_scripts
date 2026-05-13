@@ -2,6 +2,8 @@
 -- {{INJECT_UTILS}} --
 -- End Utils
 --
+BOX_SCALE = 0.01
+
 local function create_player_config(name)
     return {
         name = name,
@@ -64,8 +66,10 @@ local Invuln = {
     Reverse = 128 -- Reverse Hit Intangibility
 }
 
-local function sfix_rect_screen(rect)
+local function sfix_box(rect)
     local pos, size = sfix_rect(rect)
+    pos = pos * BOX_SCALE
+    size = size * BOX_SCALE
 
     -- fix position and size
     pos.x = pos.x - size.x
@@ -87,7 +91,7 @@ end
 
 local function sfix_vec2_screen(value)
     local point = sfix_vec2(value)
-    return draw.world_to_screen(point.to_vec3())
+    return draw.world_to_screen(point:to_vec3())
 end
 
 function draw.box(pos, size, color, border_color)
@@ -179,7 +183,7 @@ local function draw_hurtbox_properties(box, posX, posY)
     draw.text(fullString, posX, posY, Colors.White)
 end
 
-function draw_player_boxes(display, obj, actParam)
+local function draw_player_boxes(display, obj, actParam)
     if display.hide_all == true then
         return
     end
@@ -187,8 +191,8 @@ function draw_player_boxes(display, obj, actParam)
     local col = actParam.Collision
     for j, box in reversePairs(col.Infos._items) do
         if box ~= nil then
-            local pos, size = sfix_rect_screen(box)
-            if not pos or not size then
+            local pos, size = sfix_box(box)
+            if not pos then
                 return
             end
 
@@ -261,35 +265,37 @@ function draw_player_boxes(display, obj, actParam)
     end
 end
 
-function draw_work()
+local function draw_projectiles()
     local sWork = Battle:Field("Work")
     local cWork = sWork.Global_work
 
     for i, obj in pairs(cWork) do
         local actParam = obj.mpActParam
-        if actParam and not obj:get_IsR0Die() and obj:get_IsTeam1P() then
-            draw_player_boxes(p1, obj, actParam)
-        end
-        if actParam and not obj:get_IsR0Die() and obj:get_IsTeam2P() then
-            draw_player_boxes(p2, obj, actParam)
+        if actParam and not obj:get_IsR0Die() then
+            if obj:get_IsTeam1P() then
+                draw_player_boxes(p1, obj, actParam)
+            elseif obj:get_IsTeam2P() then
+                draw_player_boxes(p2, obj, actParam)
+            end
         end
     end
 end
 
-function draw_player()
+local function draw_player()
     local player = Battle:Field("Player")
     for i, player in pairs(player.mcPlayer) do
         local actParam = player.mpActParam
         if i == 0 and actParam then
             draw_player_boxes(p1, player, actParam)
-        end
-        if i == 1 and actParam then
+        elseif i == 1 and actParam then
             draw_player_boxes(p2, player, actParam)
+        else
+            break
         end
     end
 end
 
-function player_gui(display)
+local function player_gui(display)
     if imgui.tree_node(display.name) then
         _, display.hide_all = imgui.checkbox("Hide Boxes", display.hide_all)
         _, display.hitboxes = imgui.checkbox("Display Hitboxes", display.hitboxes)
@@ -316,8 +322,12 @@ re.on_draw_ui(function()
 end)
 
 re.on_frame(function()
+    if (p1.hide_all and p2.hide_all) then
+        return
+    end
+
     if Battle:Update() then
-        draw_work()
+        draw_projectiles()
         draw_player()
     end
 end)
