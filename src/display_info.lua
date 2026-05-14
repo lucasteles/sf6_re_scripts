@@ -22,11 +22,15 @@ local Stance = {
     Crouching = 1
 }
 
--- imgui.colored_and_white_text = function(color_text, white_text)
-function imgui.multi_color(color_text, white_text)
+local function gui_text(color_text, white_text)
     imgui.text_colored(color_text, text_color)
     imgui.same_line()
     imgui.text(white_text)
+end
+
+local function gui_vec2(label, value)
+    gui_text(label .. " X:", value.x)
+    gui_text(label .. " Y:", value.y)
 end
 
 local function update_hitbox_range(p, player)
@@ -167,38 +171,33 @@ local function update_player(p, cPlayer, storageData, work)
     update_hitbox_range(p, player)
 end
 
-local function multi_color_vec2(label, value)
-    imgui.multi_color(label .. " X:", value.x)
-    imgui.multi_color(label .. " Y:", value.y)
-end
-
 local function draw_info_gui(player)
     if imgui.tree_node("General Info") then
-        imgui.multi_color("Current HP:", player.current_hp)
-        imgui.multi_color("HP Cap:", player.hp_cap)
-        imgui.multi_color("HP Regen Cooldown:", player.hp_cooldown)
-        imgui.multi_color("Drive Gauge:", player.drive)
-        imgui.multi_color("Drive Cooldown:", player.drive_cooldown)
-        imgui.multi_color("Super Gauge:", player.super)
-        imgui.multi_color("Buff Duration:", player.buff)
-        imgui.multi_color("Poison Duration:", player.poison_timer)
+        gui_text("Current HP:", player.current_hp)
+        gui_text("HP Cap:", player.hp_cap)
+        gui_text("HP Regen Cooldown:", player.hp_cooldown)
+        gui_text("Drive Gauge:", player.drive)
+        gui_text("Drive Cooldown:", player.drive_cooldown)
+        gui_text("Super Gauge:", player.super)
+        gui_text("Buff Duration:", player.buff)
+        gui_text("Poison Duration:", player.poison_timer)
         imgui.tree_pop()
     end
 
     if imgui.tree_node("State Info") then
-        imgui.multi_color("Action ID:", player.action.id)
-        imgui.multi_color("Action Frame:", player.action.frame .. " / " .. player.action.margin_frame .. " (" ..
-            player.action.end_frame .. ")")
-        imgui.multi_color("Current Hitstop:", player.curr_hitstop .. " / " .. player.max_hitstop)
-        imgui.multi_color("Current Hitstun:", player.curr_hitstun .. " / " .. player.max_hitstun)
-        imgui.multi_color("Current Blockstun:", player.curr_blockstun .. " / " .. player.max_blockstun)
-        imgui.multi_color("Throw Protection Timer:", player.throw_invuln)
-        imgui.multi_color("Intangible Timer:", player.full_invuln)
+        gui_text("Action ID:", player.action.id)
+        gui_text("Action Frame:",
+            player.action.frame .. " / " .. player.action.margin_frame .. " (" .. player.action.end_frame .. ")")
+        gui_text("Current Hitstop:", player.curr_hitstop .. " / " .. player.max_hitstop)
+        gui_text("Current Hitstun:", player.curr_hitstun .. " / " .. player.max_hitstun)
+        gui_text("Current Blockstun:", player.curr_blockstun .. " / " .. player.max_blockstun)
+        gui_text("Throw Protection Timer:", player.throw_invuln)
+        gui_text("Intangible Timer:", player.full_invuln)
         imgui.tree_pop()
     end
 
     if imgui.tree_node("Movement Info") then
-        imgui.multi_color("Facing:", player.facing_right == true and "Right" or "Left")
+        gui_text("Facing:", player.facing_right == true and "Right" or "Left")
         if player.stance == Stance.Standing then
             stanceName = "Standing"
         elseif player.stance == Stance.Crouching then
@@ -207,37 +206,37 @@ local function draw_info_gui(player)
             stanceName = "Jumping"
         end
 
-        imgui.multi_color("Stance:", stanceName)
-        multi_color_vec2("Position", player.pos)
-        multi_color_vec2("Speed", player.speed)
-        multi_color_vec2("Acceleration", player.acc)
-        imgui.multi_color("VS Distance:", player.vs_distance)
-        imgui.multi_color("Pushback:", player.pushback)
-        imgui.multi_color("Self Pushback:", player.self_pushback)
+        gui_text("Stance:", stanceName)
+        gui_vec2("Position", player.pos)
+        gui_vec2("Speed", player.speed)
+        gui_vec2("Acceleration", player.acc)
+        gui_text("VS Distance:", player.vs_distance)
+        gui_text("Pushback:", player.pushback)
+        gui_text("Self Pushback:", player.self_pushback)
         imgui.tree_pop()
     end
 
     if imgui.tree_node("Attack Info") then
-        imgui.multi_color("Absolute Range:", player.absolute_range)
-        imgui.multi_color("Relative Range:", player.relative_range)
-        imgui.multi_color("Juggle Counter:", player.juggle)
+        gui_text("Absolute Range:", player.absolute_range)
+        gui_text("Relative Range:", player.relative_range)
+        gui_text("Juggle Counter:", player.juggle)
         if imgui.tree_node("Latest Attack Info") then
             local hit = player.last_given_hit
             if hit == nil then
                 imgui.text_colored("No hit yet", text_color)
             else
-                imgui.multi_color("Damage:", hit.DmgValue)
-                imgui.multi_color("Self Drive Gain:", hit.FocusOwn)
-                imgui.multi_color("Opponent Drive Gain:", hit.FocusTgt)
-                imgui.multi_color("Self Super Gain:", hit.SuperOwn)
-                imgui.multi_color("Opponent Super Gain:", hit.SuperTgt)
-                imgui.multi_color("Self Hitstop:", hit.HitStopOwner)
-                imgui.multi_color("Opponent Hitstop:", hit.HitStopTarget)
-                imgui.multi_color("Stun:", hit.HitStun)
-                imgui.multi_color("Knockdown Duration:", hit.DownTime)
-                imgui.multi_color("Juggle Limit:", hit.JuggleLimit)
-                imgui.multi_color("Juggle Increase:", hit.JuggleAdd)
-                imgui.multi_color("Juggle Start:", hit.Juggle1st)
+                gui_text("Damage:", hit.DmgValue)
+                gui_text("Self Drive Gain:", hit.FocusOwn)
+                gui_text("Opponent Drive Gain:", hit.FocusTgt)
+                gui_text("Self Super Gain:", hit.SuperOwn)
+                gui_text("Opponent Super Gain:", hit.SuperTgt)
+                gui_text("Self Hitstop:", hit.HitStopOwner)
+                gui_text("Opponent Hitstop:", hit.HitStopTarget)
+                gui_text("Stun:", hit.HitStun)
+                gui_text("Knockdown Duration:", hit.DownTime)
+                gui_text("Juggle Limit:", hit.JuggleLimit)
+                gui_text("Juggle Increase:", hit.JuggleAdd)
+                gui_text("Juggle Start:", hit.Juggle1st)
             end
             imgui.tree_pop()
         end
@@ -250,8 +249,8 @@ local function draw_info_gui(player)
                 local value = player.chargeInfo:get_Values()._dictionary._entries[i].value
                 if value ~= nil then
                     num = i + 1
-                    imgui.multi_color("Move " .. num .. " Charge Time:", value.charge_frame)
-                    imgui.multi_color("Move " .. num .. " Charge Keep Time:", value.keep_frame)
+                    gui_text("Move " .. num .. " Charge Time:", value.charge_frame)
+                    gui_text("Move " .. num .. " Charge Keep Time:", value.keep_frame)
                 end
             end
 
@@ -262,12 +261,12 @@ local function draw_info_gui(player)
     if imgui.tree_node("Projectiles") then
         for _, p in pairs(player.projectiles) do
             if imgui.tree_node("[" .. p.index .. "] " .. p.action.id) then
-                imgui.multi_color("Action ID:", p.action.id)
-                imgui.multi_color("Action Frame:",
+                gui_text("Action ID:", p.action.id)
+                gui_text("Action Frame:",
                     p.action.frame .. " / " .. p.action.margin_frame .. " (" .. p.action.end_frame .. ")")
-                multi_color_vec2("Position", p.pos)
-                multi_color_vec2("Speed", p.speed)
-                multi_color_vec2("Acceleration", p.acc)
+                gui_vec2("Position", p.pos)
+                gui_vec2("Speed", p.speed)
+                gui_vec2("Acceleration", p.acc)
                 imgui.tree_pop()
             end
         end

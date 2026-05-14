@@ -47,6 +47,11 @@ function abs(num)
     return num < 0 and num * -1 or num
 end
 
+function concat(...)
+    local args = {...}
+    return table.concat(args)
+end
+
 function vec2(x, y)
     return Vector2f.new(x, y or 0)
 end
